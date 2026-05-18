@@ -24,7 +24,7 @@
       </div>
     </div>
 
-    <AlertDeny :trigger="denyTrigger" />
+    <AlertDeny :trigger="denyTrigger" :multiple="isMultiple" />
   </div>
 </template>
 
@@ -41,6 +41,7 @@ const videoRef = ref(null)
 const canvasRef = ref(null)
 const scanning = ref(false)
 const denyTrigger = ref(false)
+const isMultiple = ref(false)
 
 const { result, loading, start } = useRecognition(videoRef, canvasRef)
 
@@ -48,6 +49,16 @@ const authorized = ref(null)
 
 watch(result, (val) => {
   if (!val) return
+
+  if (val.multiple_faces) {
+    isMultiple.value = true
+    authorized.value = false
+    denyTrigger.value = false
+    setTimeout(() => (denyTrigger.value = true), 10)
+    return
+  }
+
+  isMultiple.value = false
   authorized.value = val.authorized ? true : null
 
   if (val.face_detected && !val.authorized) {

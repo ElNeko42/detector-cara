@@ -1,53 +1,96 @@
 import os
-import face_recognition
+import cv2
 import numpy as np
 from PIL import Image
 import io
 
 AUTHORIZED_DIR = os.path.join(os.path.dirname(__file__), "authorized")
-THRESHOLD = 0.5
+CONFIDENCE_THRESHOLD = 80
 
-def load_authorized_faces():
-    known_encodings = []
-    known_names = []
+cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
 
-    for filename in os.listdir(AUTHORIZED_DIR):
-        if not filename.lower().endswith((".jpg", ".jpeg", ".png")):
+
+def _augment(face):
+    variants = [face]
+    variants.append(cv2.flip(face, 1))
+    for alpha in [0.75, 0.9, 1.1, 1.25]:
+        variants.append(np.clip(face * alpha, 0, 255).astype(np.uint8))
+    for angle in [-10, -5, 5, 10]:
+        M = cv2.getRotationMatrix2D((100, 100), angle, 1.0)
+        variants.append(cv2.warpAffine(face, M, (200, 200)))
+    return variants
+
+
+def _load_training_data():
+    faces = []
+    labels = []
+    names = {}
+    label_id = 0
+
+    for user_folder in os.listdir(AUTHORIZED_DIR):
+        folder_path = os.path.join(AUTHORIZED_DIR, user_folder)
+        if not os.path.isdir(folder_path):
             continue
-        path = os.path.join(AUTHORIZED_DIR, filename)
-        image = face_recognition.load_image_file(path)
-        encodings = face_recognition.face_encodings(image)
-        if encodings:
-            known_encodings.append(encodings[0])
-            known_names.append(os.path.splitext(filename)[0])
 
-    return known_encodings, known_names
+        name = user_folder
+        names[label_id] = name
+
+        for filename in os.listdir(folder_path):
+            if not filename.lower().endswith((".jpg", ".jpeg", ".png")):
+                continue
+            path = os.path.join(folder_path, filename)
+
+            img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+            if img is None:
+                continue
+
+            detected = cascade.detectMultiScale(img, scaleFactor=1.1, minNeighbors=3)
+            if len(detected) == 0:
+                continue
+
+            x, y, w, h = detected[0]
+            face_roi = cv2.resize(img[y:y+h, x:x+w], (200, 200))
+
+            for variant in _augment(face_roi):
+                faces.append(variant)
+                labels.append(label_id)
+
+        label_id += 1
+
+    return faces, labels, names
 
 
-def recognize_face(image_bytes: bytes):
-    image = face_recognition.load_image_file(io.BytesIO(image_bytes))
-    face_locations = face_recognition.face_locations(image)
-    face_encodings = face_recognition.face_encodings(image, face_locations)
+def recognize_face(image_bytes: bytes) -> dict:
+    img_array = np.frombuffer(image_bytes, np.uint8)
+    img = cv2.imdecode(img_array, cv2.IMREAD_GRAYSCALE)
 
-    if not face_encodings:
+    if img is None:
         return {"authorized": False, "user": None, "face_detected": False}
 
-    known_encodings, known_names = load_authorized_faces()
+    detected = cascade.detectMultiScale(img, scaleFactor=1.1, minNeighbors=5, minSize=(80, 80))
 
-    if not known_encodings:
+    if len(detected) == 0:
+        return {"authorized": False, "user": None, "face_detected": False}
+
+    if len(detected) > 1:
+        return {"authorized": False, "user": None, "face_detected": True, "multiple_faces": True}
+
+    faces, labels, names = _load_training_data()
+
+    if not faces:
         return {"authorized": False, "user": None, "face_detected": True}
 
-    for encoding in face_encodings:
-        distances = face_recognition.face_distance(known_encodings, encoding)
-        best_index = int(np.argmin(distances))
-        best_distance = distances[best_index]
+    recognizer = cv2.face.LBPHFaceRecognizer_create()
+    recognizer.train(faces, np.array(labels))
 
-        if best_distance <= THRESHOLD:
-            return {
-                "authorized": True,
-                "user": known_names[best_index],
-                "face_detected": True,
-                "confidence": round((1 - best_distance) * 100, 1),
-            }
+    x, y, w, h = detected[0]
+    face_roi = cv2.resize(img[y:y+h, x:x+w], (200, 200))
+    label_pred, confidence = recognizer.predict(face_roi)
+    print(f"[DEBUG] confidence={confidence:.1f} threshold={CONFIDENCE_THRESHOLD} label={label_pred}")
+
+    if confidence < CONFIDENCE_THRESHOLD:
+        name = names.get(label_pred, "Desconocido")
+        accuracy = round((1 - confidence / 100) * 100, 1)
+        return {"authorized": True, "user": name, "face_detected": True, "confidence": accuracy}
 
     return {"authorized": False, "user": None, "face_detected": True, "confidence": None}

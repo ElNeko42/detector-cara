@@ -1,0 +1,15 @@
+# Python
+backend/venv/
+backend/__pycache__/
+backend/*.pyc
+*.egg-info/
+
+# Node
+frontend/node_modules/
+
+# Misc
+.DS_Store
+*.env
+
+# Fotos autorizados — datos privados, no subir al repo
+backend/authorized/*/

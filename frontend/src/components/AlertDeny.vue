@@ -1,7 +1,7 @@
 <template>
   <Transition name="fade">
     <div v-if="show" class="alert-bar">
-      ⚠ ACCESO DENEGADO — Persona no autorizada
+      {{ message }}
     </div>
   </Transition>
 </template>
@@ -9,12 +9,16 @@
 <script setup>
 import { watch, ref } from 'vue'
 
-const props = defineProps({ trigger: Boolean })
+const props = defineProps({ trigger: Boolean, multiple: Boolean })
 const show = ref(false)
+const message = ref('')
 let timer = null
 
 watch(() => props.trigger, (val) => {
   if (!val) return
+  message.value = props.multiple
+    ? '⚠ SOLO UNA PERSONA A LA VEZ'
+    : '⚠ ACCESO DENEGADO — Persona no autorizada'
   show.value = true
   playBeep()
   clearTimeout(timer)
