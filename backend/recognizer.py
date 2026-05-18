@@ -5,7 +5,9 @@ from PIL import Image
 import io
 
 AUTHORIZED_DIR = os.path.join(os.path.dirname(__file__), "authorized")
-CONFIDENCE_THRESHOLD = 80
+MIN_SIMILARITY = 60
+MAX_DISTANCE = 150
+CONFIDENCE_THRESHOLD = MAX_DISTANCE * (1 - MIN_SIMILARITY / 100)
 
 cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
 
@@ -86,11 +88,11 @@ def recognize_face(image_bytes: bytes) -> dict:
     x, y, w, h = detected[0]
     face_roi = cv2.resize(img[y:y+h, x:x+w], (200, 200))
     label_pred, confidence = recognizer.predict(face_roi)
-    print(f"[DEBUG] confidence={confidence:.1f} threshold={CONFIDENCE_THRESHOLD} label={label_pred}")
+    similarity = round(max(0, (1 - confidence / MAX_DISTANCE) * 100), 1)
+    print(f"[DEBUG] confidence={confidence:.1f} similarity={similarity}% threshold={MIN_SIMILARITY}%")
 
     if confidence < CONFIDENCE_THRESHOLD:
         name = names.get(label_pred, "Desconocido")
-        accuracy = round((1 - confidence / 100) * 100, 1)
-        return {"authorized": True, "user": name, "face_detected": True, "confidence": accuracy}
+        return {"authorized": True, "user": name, "face_detected": True, "confidence": similarity}
 
-    return {"authorized": False, "user": None, "face_detected": True, "confidence": None}
+    return {"authorized": False, "user": None, "face_detected": True, "confidence": similarity}

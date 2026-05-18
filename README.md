@@ -1,117 +1,46 @@
-# Detector de Caras — Control de Acceso
+# Detector de Caras
 
-Sistema de reconocimiento facial para control de acceso. El backend (Python/FastAPI) analiza frames de la cámara y el frontend (Vue 3) muestra el resultado en tiempo real.
+Proyecto de control de acceso con reconocimiento facial en tiempo real.
 
----
+## Ejecutar
 
-## Requisitos previos
-
-- Python 3.9+
-- Node.js 18+
-- `cmake` instalado (necesario para compilar `dlib`, dependencia de `face_recognition`)
-
----
-
-## Estructura del proyecto
-
-```
-detector cara/
-├── backend/
-│   ├── main.py
-│   ├── recognizer.py
-│   ├── requirements.txt
-│   └── authorized/        ← fotos de usuarios autorizados (.jpg/.jpeg/.png)
-└── frontend/
-    ├── src/
-    └── package.json
-```
-
----
-
-## Instalación
-
-### Backend (Python)
-
+Backend:
 ```bash
 cd backend
-
-# Crear entorno virtual (recomendado)
-python -m venv venv
-
-# Activar entorno virtual
-# Windows:
-venv\Scripts\activate
-# Linux/Mac:
-source venv/bin/activate
-
-# Instalar dependencias
-pip install -r requirements.txt
+py -3.13 -m uvicorn main:app --reload --port 8000
 ```
 
-### Frontend (Vue 3 + Vite)
-
-```bash
-cd frontend
-npm install
-```
-
----
-
-## Agregar usuarios autorizados
-
-Coloca una foto de cada usuario en `backend/authorized/`.  
-El nombre del archivo (sin extensión) será el nombre que aparece en pantalla.
-
-```
-backend/authorized/
-├── Juan.jpg
-├── Maria.png
-└── Carlos.jpeg
-```
-
----
-
-## Ejecución
-
-Ambos servicios deben correr al mismo tiempo en terminales separadas.
-
-### 1. Iniciar el backend
-
-```bash
-cd backend
-venv\Scripts\activate          # activar entorno virtual (Windows)
-uvicorn main:app --reload
-```
-
-El servidor queda disponible en: `http://localhost:8000`
-
-### 2. Iniciar el frontend
-
+Frontend:
 ```bash
 cd frontend
 npm run dev
 ```
 
-La app queda disponible en: `http://localhost:5173`
+Abrir: `http://localhost:5173`
 
----
+## Carpetas de fotos (lo importante)
 
-## Comandos útiles
+Las fotos de personas autorizadas van en `backend/authorized/`.
+Cada persona debe tener su propia carpeta, y el nombre de la carpeta será el nombre mostrado en pantalla.
 
-| Comando | Descripción |
-|---|---|
-| `uvicorn main:app --reload` | Backend en modo desarrollo (recarga automática) |
-| `uvicorn main:app --host 0.0.0.0 --port 8000` | Backend accesible en red local |
-| `npm run dev` | Frontend en modo desarrollo |
-| `npm run build` | Compilar frontend para producción |
-| `npm run preview` | Previsualizar build de producción |
+```text
+backend/authorized/
+├── fran/
+│   ├── foto1.jpg
+│   ├── foto2.jpg
+│   └── foto3.jpg
+└── pedro/
+    ├── foto1.jpg
+    └── foto2.jpg
+```
 
----
+## Mientras mas fotos, mas precision
 
-## Cómo funciona
+El sistema entrena con esas imagenes al arrancar.
+Si pones mas fotos por persona, el reconocimiento mejora porque aprende mas angulos y condiciones de luz.
 
-1. El frontend captura un frame de la cámara cada 1.5 segundos.
-2. Lo envía como imagen JPEG al endpoint `POST /recognize` del backend.
-3. El backend compara la cara detectada contra las fotos en `authorized/`.
-4. Si la distancia es menor a `0.5` (configurable en `recognizer.py`), el acceso es concedido.
-5. El frontend muestra el resultado: luz verde/roja, nombre del usuario y nivel de confianza.
+- 1 foto: precision basica
+- 2 a 3 fotos: buen nivel (minimo recomendado)
+- 5 o mas: precision alta
+
+Consejo: usar fotos nítidas, con buena luz, y variar un poco angulo/expresion.
