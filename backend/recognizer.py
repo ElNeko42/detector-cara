@@ -75,7 +75,7 @@ def recognize_face(image_bytes: bytes) -> dict:
         return {"authorized": False, "user": None, "face_detected": False}
 
     if len(detected) > 1:
-        return {"authorized": False, "user": None, "face_detected": True, "multiple_faces": True}
+        return {"authorized": False, "user": None, "face_detected": True, "multiple_faces": True, "face_box": None}
 
     faces, labels, names = _load_training_data()
 
@@ -86,6 +86,7 @@ def recognize_face(image_bytes: bytes) -> dict:
     recognizer.train(faces, np.array(labels))
 
     x, y, w, h = detected[0]
+    face_box = {"x": int(x), "y": int(y), "w": int(w), "h": int(h)}
     face_roi = cv2.resize(img[y:y+h, x:x+w], (200, 200))
     label_pred, confidence = recognizer.predict(face_roi)
     similarity = round(max(0, (1 - confidence / MAX_DISTANCE) * 100), 1)
@@ -93,6 +94,6 @@ def recognize_face(image_bytes: bytes) -> dict:
 
     if confidence < CONFIDENCE_THRESHOLD:
         name = names.get(label_pred, "Desconocido")
-        return {"authorized": True, "user": name, "face_detected": True, "confidence": similarity}
+        return {"authorized": True, "user": name, "face_detected": True, "confidence": similarity, "face_box": face_box}
 
-    return {"authorized": False, "user": None, "face_detected": True, "confidence": similarity}
+    return {"authorized": False, "user": None, "face_detected": True, "confidence": similarity, "face_box": face_box}

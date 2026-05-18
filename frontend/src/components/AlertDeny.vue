@@ -8,6 +8,7 @@
 
 <script setup>
 import { watch, ref } from 'vue'
+import { playDeny } from '../composables/useSounds.js'
 
 const props = defineProps({ trigger: Boolean, multiple: Boolean })
 const show = ref(false)
@@ -20,24 +21,10 @@ watch(() => props.trigger, (val) => {
     ? '⚠ SOLO UNA PERSONA A LA VEZ'
     : '⚠ ACCESO DENEGADO — Persona no autorizada'
   show.value = true
-  playBeep()
+  playDeny()
   clearTimeout(timer)
   timer = setTimeout(() => (show.value = false), 2500)
 })
-
-function playBeep() {
-  const ctx = new AudioContext()
-  const osc = ctx.createOscillator()
-  const gain = ctx.createGain()
-  osc.connect(gain)
-  gain.connect(ctx.destination)
-  osc.type = 'square'
-  osc.frequency.setValueAtTime(880, ctx.currentTime)
-  gain.gain.setValueAtTime(0.3, ctx.currentTime)
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6)
-  osc.start()
-  osc.stop(ctx.currentTime + 0.6)
-}
 </script>
 
 <style scoped>

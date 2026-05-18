@@ -5,6 +5,7 @@ const INTERVAL_MS = 1500
 
 export function useRecognition(videoRef, canvasRef) {
   const result = ref(null)
+  const thumbnail = ref(null)
   const loading = ref(false)
   let intervalId = null
 
@@ -16,6 +17,8 @@ export function useRecognition(videoRef, canvasRef) {
     canvas.width = videoRef.value.videoWidth
     canvas.height = videoRef.value.videoHeight
     ctx.drawImage(videoRef.value, 0, 0)
+
+    thumbnail.value = canvas.toDataURL('image/jpeg', 0.6)
 
     canvas.toBlob(async (blob) => {
       if (!blob) return
@@ -42,5 +45,5 @@ export function useRecognition(videoRef, canvasRef) {
     clearInterval(intervalId)
   }
 
-  return { result, loading, start, stop }
+  return { result, thumbnail, loading, start, stop }
 }

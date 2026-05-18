@@ -8,7 +8,7 @@
         <DoorSimulation :is-open="authorized === true" />
       </div>
 
-      <CameraView @ready="onCameraReady" />
+      <CameraView @ready="onCameraReady" :face-data="result" />
 
       <div class="right-panel">
         <div class="scanner-indicator" :class="{ active: loading }">
@@ -22,6 +22,8 @@
           :scanning="scanning"
         />
       </div>
+
+      <AccessLog :entries="history" />
     </div>
 
     <AlertDeny :trigger="denyTrigger" :multiple="isMultiple" />
@@ -35,36 +37,63 @@ import StatusLight from './components/StatusLight.vue'
 import DoorSimulation from './components/DoorSimulation.vue'
 import UserBadge from './components/UserBadge.vue'
 import AlertDeny from './components/AlertDeny.vue'
+import AccessLog from './components/AccessLog.vue'
 import { useRecognition } from './composables/useRecognition.js'
+import { playWelcome } from './composables/useSounds.js'
 
 const videoRef = ref(null)
 const canvasRef = ref(null)
 const scanning = ref(false)
 const denyTrigger = ref(false)
 const isMultiple = ref(false)
-
-const { result, loading, start } = useRecognition(videoRef, canvasRef)
-
 const authorized = ref(null)
+const history = ref([])
+let entryId = 0
+let lastState = null
+
+const { result, thumbnail, loading, start } = useRecognition(videoRef, canvasRef)
 
 watch(result, (val) => {
   if (!val) return
 
   if (val.multiple_faces) {
-    isMultiple.value = true
-    authorized.value = false
-    denyTrigger.value = false
-    setTimeout(() => (denyTrigger.value = true), 10)
+    if (lastState !== 'multiple') {
+      isMultiple.value = true
+      authorized.value = false
+      denyTrigger.value = false
+      setTimeout(() => (denyTrigger.value = true), 10)
+      lastState = 'multiple'
+    }
     return
   }
 
   isMultiple.value = false
-  authorized.value = val.authorized ? true : null
 
-  if (val.face_detected && !val.authorized) {
-    denyTrigger.value = false
-    setTimeout(() => (denyTrigger.value = true), 10)
-    authorized.value = false
+  if (val.face_detected) {
+    const newState = val.authorized ? 'ok' : 'deny'
+    if (newState !== lastState) {
+      if (val.authorized) {
+        authorized.value = true
+        playWelcome()
+      } else {
+        authorized.value = false
+        denyTrigger.value = false
+        setTimeout(() => (denyTrigger.value = true), 10)
+      }
+      history.value.unshift({
+        id: ++entryId,
+        user: val.user,
+        authorized: val.authorized,
+        confidence: val.confidence,
+        thumbnail: thumbnail.value,
+        time: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      })
+      if (history.value.length > 20) history.value.pop()
+      lastState = newState
+    }
+  } else {
+    authorized.value = null
+    lastState = null
   }
 })
 
@@ -101,7 +130,7 @@ body { background: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif;
 .main-layout {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: 32px;
 }
 .left-panel, .right-panel {
   display: flex;
